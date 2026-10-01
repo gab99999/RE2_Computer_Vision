@@ -310,12 +310,15 @@ end
 -- ============================================================================
 
 while true do
+    local frame = emu.framecount()
     local menu = readMenuData(DOMAIN)
 
     gui.text(10, 10, "=== RE2 MENU TELEMETRY ===")
 
     local y = 25
     local lineHeight = 16
+
+    gui.text(10, y, "Frame: " .. frame);  y = y + lineHeight
 
     gui.text(10, y, "ScreenStatus: " .. menu.ScreenStatus);  y = y + lineHeight
     gui.text(10, y, "MainRtn: "      .. menu.MainRtn);       y = y + lineHeight
