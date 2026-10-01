@@ -837,3 +837,60 @@ Enemy_WORK
 -- GameShark/CPU: 800CE318
 -- MainRAM:       0CE318
 -- Significado: G.Random
+
+## Screen
+
+G.Status_flg = 0x0CFBD8
+STAT_STATUS_SCREEN = 0x00008000
+
+Se STAT_STATUS_SCREEN == 0 --> Gameplay
+Se STAT_STATUS_SCREEN == 1 --> Outra tela (Inventário, báu, mapa, etc...)
+
+# Status ST
+
+0x0D5C00 = 0001 → Chest
+0x0D5C00 = 0002 → Item
+0x0D5C00 = 0003 → Map
+
+| Endereço MainRAM | Campo              |
+| ---------------- | ------------------ |
+| `0x0D5BF0`       | `St.Main_rtn`      |
+| `0x0D5BF1`       | `St.Sub_rtn0`      |
+| `0x0D5BF2`       | `St.Sub_rtn1`      |
+| `0x0D5BF3`       | `St.Sub_rtn2`      |
+| `0x0D5BF8`       | `St.Equip_item_no` |
+| `0x0D5BFC`       | `St.Icursol_main`  |
+| `0x0D5BFE`       | `St.Mcursol0`      |
+| `0x0DB5FF`       | `St.Mcursol1`      |
+| `0x0D5C00`       | `St.St_type`       |
+| `0x0D5C01`       | `St.F_sel_book`    |
+| `0x0D5C02`       | `St.F_sel_file`    |
+| `0x0D5C03`       | `St.F_page_no`     |
+| `0x0D5C04`       | `St.Itembox_tpage` |
+| `0x0D5C05`       | `St.Fread_char`    |
+| `0x0D5C06`       | `St.Exit_flg`      |
+| `0x0D5C09`       | `St.File_flg`      |
+| `0x0D5C0A`       | `St.Map_no`        |
+| `0x0D5C14`       | `St.Ibox_sel`      |
+
+| Endereço MainRAM | Campo              | Significado                                                                                                                                                                        |
+| ---------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0x0D5BF0`       | `St.Main_rtn`      | **Estado principal da tela de Status.** Controla em qual etapa principal do sistema de menu o jogo está.                                                                           |
+| `0x0D5BF1`       | `St.Sub_rtn0`      | **Subestado 0** da máquina de estados do menu. É usado internamente para controlar uma etapa específica dentro do estado principal.                                                |
+| `0x0D5BF2`       | `St.Sub_rtn1`      | **Subestado 1** do menu. Mesmo conceito: estado interno de execução.                                                                                                               |
+| `0x0D5BF3`       | `St.Sub_rtn2`      | **Subestado 2** do menu.                                                                                                                                                           |
+| `0x0D5BF8`       | `St.Equip_item_no` | **Número/índice do slot do item equipado.** Indica qual posição do inventário contém o item atualmente equipado.                                                                   |
+| `0x0D5BFC`       | `St.Icursol_main`  | **Cursor principal do inventário.** Indica qual slot do inventário está selecionado. O código usa esse valor diretamente para acessar `G.Item_work`.                               |
+| `0x0D5BFE`       | `St.Mcursol0`      | **Cursor/seleção do menu principal do Status.** O jogo usa, por exemplo, o valor `2` para entrar no contexto de manipulação dos itens do inventário.                               |
+| `0x0D5BFF`       | `St.Mcursol1`      | **Cursor/seleção de um segundo nível do menu.** É outro cursor interno usado pelo sistema de Status.                                                                               |
+| `0x0D5C00`       | `St.St_type`       | **Tipo de tela/modo do Status.** É um dos campos mais importantes para nós. Os códigos documentados incluem `1 = baú`, `2 = item/inventário`, `3 = mapa`.                          |
+| `0x0D5C01`       | `St.F_sel_book`    | **Livro/categoria de arquivo selecionada.** Faz parte do sistema de seleção dos arquivos.                                                                                          |
+| `0x0D5C02`       | `St.F_sel_file`    | **Arquivo selecionado** dentro da categoria/livro.                                                                                                                                 |
+| `0x0D5C03`       | `St.F_page_no`     | **Página atual do arquivo.** O código usa esse valor para avançar para a página correspondente do arquivo.                                                                         |
+| `0x0D5C04`       | `St.Itembox_tpage` | **Estado/página de textura usada pela interface do baú.** `tpage` vem de *texture page*; é um dado gráfico interno, não o conteúdo do baú.                                         |
+| `0x0D5C05`       | `St.Fread_char`    | **Estado de leitura/exibição do arquivo.** Quando diferente de zero, o código altera o `file_no` e considera `F_page_no`, indicando que está tratando a leitura/página do arquivo. |
+| `0x0D5C06`       | `St.Exit_flg`      | **Flag de saída do menu/tela de Status.** Indica que o fluxo está entrando em processo de saída.                                                                                   |
+| `0x0D5C09`       | `St.File_flg`      | **Flag relacionada ao sistema de arquivos/documentos.** Faz parte do estado usado pela interface de arquivos.                                                                      |
+| `0x0D5C0A`       | `St.Map_no`        | **Número do mapa atualmente selecionado/exibido** dentro do sistema de mapa.                                                                                                       |
+| `0x0D5C14`       | `St.Ibox_sel`      | **Seleção do item no baú.** Guarda a seleção/cursor relacionado ao item dentro da interface do Item Box.                                                                           |
+
