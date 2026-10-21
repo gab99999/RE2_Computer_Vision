@@ -1,6 +1,6 @@
 -- ==========================================
 -- Resident Evil 2 - Telemetria básica
--- SLUS-00592 (Leon Disc)
+-- SLUS-00748 (Leon Disc)
 -- ==========================================
 
 ---@diagnostic disable: undefined-global
@@ -306,40 +306,70 @@ function readGameData(domain)
 end
 
 -- ============================================================================
--- LOOP PRINCIPAL DO BIZHAWK
+-- LOOP PRINCIPAL DO BIZHAWK (Com todas as leituras e exibição em colunas)
 -- ============================================================================
 
 while true do
-    local frame = emu.framecount()
-    local menu = readMenuData(DOMAIN)
+    -- Leitura de todas as estruturas solicitadas
+    local frame         = emu.framecount()
+    local health        = readPlayerHealth(DOMAIN)
+    local position      = readPlayerPosition(DOMAIN)
+    local damage        = readPlayerDamage(DOMAIN)
+    local state         = readPlayerState(DOMAIN)
+    local identity      = readPlayerIdentity(DOMAIN)
+    local movement      = readPlayerMovement(DOMAIN)
+    local location      = readLocationData(DOMAIN)
+    local saveData      = readSaveData(DOMAIN)
+    local inventory     = readInventoryData(DOMAIN)
+    local chest         = readChestData(DOMAIN)
+    local flags         = readEventFlags(DOMAIN)
+    local menu          = readMenuData(DOMAIN)
+    local enemies       = readEnemyData(DOMAIN)
 
-    gui.text(10, 10, "=== RE2 MENU TELEMETRY ===")
+    -- Conta quantos itens preenchidos existem no inventário e no baú para exibir resumo
+    local invCount = 0
+    for i = 1, #inventory.Slots do
+        if inventory.Slots[i].id ~= 0 then invCount = invCount + 1 end
+    end
 
-    local y = 25
-    local lineHeight = 16
+    local enemyCount = 0
+    for _ in pairs(enemies) do enemyCount = enemyCount + 1 end
 
-    gui.text(10, y, "Frame: " .. frame);  y = y + lineHeight
+    local step = 14
 
-    gui.text(10, y, "ScreenStatus: " .. menu.ScreenStatus);  y = y + lineHeight
-    gui.text(10, y, "MainRtn: "      .. menu.MainRtn);       y = y + lineHeight
-    gui.text(10, y, "SubRtn0: "      .. menu.SubRtn0);       y = y + lineHeight
-    gui.text(10, y, "SubRtn1: "      .. menu.SubRtn1);       y = y + lineHeight
-    gui.text(10, y, "SubRtn2: "      .. menu.SubRtn2);       y = y + lineHeight
-    gui.text(10, y, "EquipItemNo: "  .. menu.EquipItemNo);   y = y + lineHeight
-    gui.text(10, y, "IcursolMain: "  .. menu.IcursolMain);   y = y + lineHeight
-    gui.text(10, y, "Mcursol0: "     .. menu.Mcursol0);      y = y + lineHeight
-    gui.text(10, y, "Mcursol1: "     .. menu.Mcursol1);      y = y + lineHeight
-    gui.text(10, y, "StType: "       .. menu.StType);        y = y + lineHeight
-    gui.text(10, y, "FSelBook: "     .. menu.FSelBook);      y = y + lineHeight
-    gui.text(10, y, "FSelFile: "     .. menu.FSelFile);      y = y + lineHeight
-    gui.text(10, y, "FPageNo: "      .. menu.FPageNo);       y = y + lineHeight
-    gui.text(10, y, "ItemboxTpage: " .. menu.ItemboxTpage);  y = y + lineHeight
-    gui.text(10, y, "FReadChar: "    .. menu.FReadChar);     y = y + lineHeight
-    gui.text(10, y, "ExitFlg: "      .. menu.ExitFlg);       y = y + lineHeight
-    gui.text(10, y, "FileFlg: "      .. menu.FileFlg);       y = y + lineHeight
-    gui.text(10, y, "MapNo: "        .. menu.MapNo);         y = y + lineHeight
-    gui.text(10, y, "IboxSel: "      .. menu.IboxSel);       y = y + lineHeight
-    gui.text(10, y, "QuickHelper: "  .. menu.QuickHelper);   y = y + lineHeight
+    -- --- COLUNA ESQUERDA (Player & Localização) ---
+    local xL = 10
+    local yL = 10
+
+    gui.text(xL, yL, "=== RE2 SLUS-00748 TELEMETRIA ==="); yL = yL + step
+    gui.text(xL, yL, string.format("Frame: %d", frame)); yL = yL + step
+    gui.text(xL, yL, string.format("Stage: %d | Room: %d | Cut: %d", location.Stage, location.Room, location.CutNo)); yL = yL + step
+    
+    gui.text(xL, yL, "-- PLAYER HEALTH & POS --"); yL = yL + step
+    gui.text(xL, yL, string.format("Life: %d / %d (U:%d C:%d D:%d)", health.Life, health.MaxLife, health.DLifeU, health.DLifeC, health.DLifeD)); yL = yL + step
+    gui.text(xL, yL, string.format("Pos X:%d Y:%d Z:%d", position.Fpos_X, position.Fpos_Y, position.Fpos_Z)); yL = yL + step
+    gui.text(xL, yL, string.format("StatusFlg: 0x%X | Timer0: %d", state.StatusFlg, state.Timer0)); yL = yL + step
+    gui.text(xL, yL, string.format("DamageFlg: %d | No: %d", damage.DamageFlg, damage.DamageNo)); yL = yL + step
+
+    gui.text(xL, yL, "-- INVENTORY & ITEMS --"); yL = yL + step
+    gui.text(xL, yL, string.format("Itens no Inventario: %d / 10", invCount)); yL = yL + step
+    gui.text(xL, yL, string.format("Lighter ID: %d | Qty: %d", inventory.Lighter.id, inventory.Lighter.qty)); yL = yL + step
+
+    -- --- COLUNA DIREITA (Menu, Flags & Inimigos) ---
+    local xR = 260
+    local yR = 10
+
+    gui.text(xR, yR, "=== SISTEMAS & MENU ==="); yR = yR + step
+    gui.text(xR, yR, string.format("ScreenStatus: 0x%X", menu.ScreenStatus)); yR = yR + step
+    gui.text(xR, yR, string.format("MainRtn: %d | SubRtn: %d,%d,%d", menu.MainRtn, menu.SubRtn0, menu.SubRtn1, menu.SubRtn2)); yR = yR + step
+    gui.text(xR, yR, string.format("EquipItemNo: %d | MapNo: %d", menu.EquipItemNo, menu.MapNo)); yR = yR + step
+    gui.text(xR, yR, string.format("QuickHelper: %d | ExitFlg: %d", menu.QuickHelper, menu.ExitFlg)); yR = yR + step
+
+    gui.text(xR, yR, "-- EVENT FLAGS & ENEMY --"); yR = yR + step
+    -- Exibe o valor da primeira flag de evento de exemplo e contagem de inimigos ativos
+    local sampleFlag = flags[1] or 0
+    gui.text(xR, yR, string.format("EventFlag[1]: 0x%X", sampleFlag)); yR = yR + step
+    gui.text(xR, yR, string.format("Inimigos Ativos na Tela: %d", enemyCount)); yR = yR + step
 
     emu.frameadvance()
 end

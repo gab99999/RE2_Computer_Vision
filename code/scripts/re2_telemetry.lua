@@ -1,6 +1,6 @@
 -- ==========================================
 -- Resident Evil 2 - Telemetria básica
--- SLUS-00592 (Leon Disc)
+-- SLUS-00748 (Leon Disc)
 -- ==========================================
 
 ---@diagnostic disable: undefined-global
