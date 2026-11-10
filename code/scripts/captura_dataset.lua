@@ -8,7 +8,7 @@
 
 ---@diagnostic disable: undefined-global
 
-local BASE_PATH = "C:\\RE2_Dataset\\"
+local BASE_PATH = "C:\\Users\\mathe\\OneDrive\\Documentos\\GitHub\\RE2_Computer_Vision\\dataset\\"
 local IMAGE_PATH = BASE_PATH .. "images\\"
 local CSV_PATH = BASE_PATH .. "metadata.csv"
 
