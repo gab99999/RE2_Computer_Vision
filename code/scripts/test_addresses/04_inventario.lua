@@ -14,7 +14,7 @@ local Addrs = {
 }
 
 while true do
-    local x, y, step = 10, 10, 11
+    local x, y, step = 10, 10, 15
     gui.text(x, y, "=== TESTE 04: INVENTÁRIO (10 Slots) ==="); y = y + step
     gui.text(x, y, string.format("BackpackState (0x0D48C0): 0x%04X", memory.read_u16_le(Addrs.BackpackState, DOMAIN))); y = y + step
     gui.text(x, y, string.format("Lighter -> ID: %d | Qty: %d", memory.read_u8(Addrs.LighterSlot, DOMAIN), memory.read_u8(Addrs.LighterQty, DOMAIN))); y = y + step

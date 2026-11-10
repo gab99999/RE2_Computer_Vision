@@ -15,8 +15,8 @@ while true do
     local totalBytes = (EndAddr - StartAddr) / 2
     local maxPages = math.floor(totalBytes / pageSize)
 
-    if keys["Right"] and pageIndex < maxPages then pageIndex = pageIndex + 1 end
-    if keys["Left"] and pageIndex > 0 then pageIndex = pageIndex - 1 end
+    if keys["L"] and pageIndex < maxPages then pageIndex = pageIndex + 1 end
+    if keys["K"] and pageIndex > 0 then pageIndex = pageIndex - 1 end
 
     local x, y, step = 10, 10, 11
     gui.text(x, y, string.format("=== TESTE 06: EVENT FLAGS (Pag %d/%d) ===", pageIndex + 1, maxPages + 1)); y = y + step

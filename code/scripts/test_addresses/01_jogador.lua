@@ -44,6 +44,7 @@ while true do
     gui.text(x, y, string.format("StatusFlg: 0x%04X | InScreen: %d", memory.read_u16_le(Addrs.StatusFlg, DOMAIN), memory.read_u8(Addrs.InScreen, DOMAIN))); y = y + step
     gui.text(x, y, string.format("DamageFlg: 0x%04X | No: %d | Cnt: %d", memory.read_u16_le(Addrs.DamageFlg, DOMAIN), memory.read_u8(Addrs.DamageNo, DOMAIN), memory.read_u8(Addrs.DamageCnt, DOMAIN))); y = y + step
     gui.text(x, y, string.format("Timer0: %d | Timer1: %d", memory.read_u16_le(Addrs.Timer0, DOMAIN), memory.read_u16_le(Addrs.Timer1, DOMAIN))); y = y + step
+    gui.text(x, y, string.format("DLife C: %d | D: %d | U: %d", memory.read_s16_le(Addrs.DLifeC, DOMAIN), memory.read_s16_le(Addrs.DLifeD, DOMAIN), memory.read_s16_le(Addrs.DLifeU, DOMAIN))); y = y + step
 
     emu.frameadvance()
 end
