@@ -1,21 +1,27 @@
 
--- RE2 Dual Shock - Captura sincronizada de imagens e metadados
--- Captura a cada 60 frames, ignorando portas, cinematics e transições.
+-- RE2 Dual Shock - Dataset multitarefa
+-- Captura gameplay, menus e transicoes.
+-- Cinematicas continuam sendo ignoradas.
 
 ---@diagnostic disable: undefined-global
 
 --------------------------------------------------
--- CONFIGURAÇÕES
+-- CONFIGURACOES
 --------------------------------------------------
 
 local BASE_PATH = "C:\\Users\\mathe\\OneDrive\\Documentos\\GitHub\\RE2_Computer_Vision\\code\\dataset\\"
-local IMAGE_PATH = BASE_PATH .. "images\\"
-local CSV_PATH = BASE_PATH .. "metadata.csv"
 
-local CAPTURE_INTERVAL = 60
+local IMAGE_PATH = BASE_PATH .. "images\\"
+local CSV_PATH = BASE_PATH .. "metadata_multitask.csv"
+
+local NORMAL_INTERVAL = 45
+local TRANSITION_INTERVAL = 10
+
+-- Identificador desta execucao.
+local RUN_ID = os.date("%Y%m%d_%H%M%S")
 
 --------------------------------------------------
--- ENDEREÇOS DE MEMÓRIA
+-- ENDERECOS DE MEMORIA
 --------------------------------------------------
 
 local ADDR = {
@@ -31,19 +37,13 @@ local ADDR = {
 local DOMAIN = "MainRAM"
 
 --------------------------------------------------
--- FLAGS QUE BLOQUEIAM A CAPTURA
+-- FLAGS DE CINEMATICA
 --------------------------------------------------
 
--- G.System_flg
-local SYSTEM_FILTERS = {
-    {
-        mask = 0x02000000,
-        reason = "Transicao de porta"
-    },
-    {
-        mask = 0x00004000,
-        reason = "Inicializacao de porta"
-    },
+-- Essas flags impedem a captura.
+-- Transicoes de porta NAO estao nesta lista.
+
+local CINEMATIC_SYSTEM_FILTERS = {
     {
         mask = 0x00000200,
         reason = "Video STR"
@@ -57,50 +57,39 @@ local SYSTEM_FILTERS = {
         reason = "Modo demonstracao"
     },
     {
-        mask = 0x00010000,
-        reason = "Fade out"
-    },
-    {
         mask = 0x00200000,
         reason = "Sequencia de encerramento"
-    },
-    {
-        mask = 0x04000000,
-        reason = "Game over"
     }
 }
 
--- G.Status_flg
-local STATUS_FILTERS = {
+local CINEMATIC_STATUS_FILTERS = {
     {
         mask = 0x00000010,
         reason = "Cinematica (letterbox)"
-    },
-    {
-        mask = 0x00020000,
-        reason = "Carregamento de porta"
-    },
-    {
-        mask = 0x00080000,
-        reason = "Fade de sala"
-    },
-    {
-        mask = 0x00400000,
-        reason = "Limpeza de fundo da porta"
-    },
-    {
-        -- Flag sem nome confirmado.
-        -- Setada durante mudancas de fundo/corte de camera.
-        mask = 0x00100000,
-        reason = "Mudanca de fundo ou camera"
     }
 }
+
+--------------------------------------------------
+-- FLAGS DE TRANSICAO
+--------------------------------------------------
+
+-- Flags relacionadas ao processo de passagem por portas.
+-- A flag 0x00100000 nao foi incluida porque seu
+-- significado ainda nao esta confirmado.
+
+local TRANSITION_SYSTEM_MASK =
+    0x02000000 | -- SYS_DOOR_PROCESS
+    0x00004000   -- SYS_DOOR_INIT
+
+local TRANSITION_STATUS_MASK =
+    0x00020000 | -- STAT_DOOR_LOAD
+    0x00080000 | -- STAT_ROOM_FADE
+    0x00400000   -- STAT_DOOR_BG_CLEAR
 
 --------------------------------------------------
 -- ARQUIVO CSV
 --------------------------------------------------
 
--- Verifica se o CSV ja existe.
 local existing = io.open(CSV_PATH, "r")
 local csv_exists = existing ~= nil
 
@@ -108,62 +97,33 @@ if existing then
     existing:close()
 end
 
--- Abre em modo append para preservar capturas anteriores.
 local csv = assert(
     io.open(CSV_PATH, "a"),
-    "Nao foi possivel abrir o metadata.csv"
+    "Nao foi possivel abrir metadata_multitask.csv"
 )
 
--- Cabecalho apenas na primeira execucao.
 if not csv_exists then
-    csv:write("frame,image,stage,room,cut_no,main_rtn\n")
+    csv:write(
+        "frame,image,run_id,stage,room,cut_no,main_rtn," ..
+        "screen_type,stage_valid,room_valid,cut_valid," ..
+        "system_flags,status_flags\n"
+    )
+
     csv:flush()
 end
 
 --------------------------------------------------
--- FUNÇÕES
+-- FUNCOES AUXILIARES
 --------------------------------------------------
 
 local function check_filters(flags, filters)
+
     for _, filter in ipairs(filters) do
+
         if (flags & filter.mask) ~= 0 then
             return filter.reason
         end
-    end
 
-    return nil
-end
-
--- Verifica se o jogo esta em uma situacao
--- na qual nao devemos salvar screenshots.
-local function get_block_reason()
-
-    local system_flags = memory.read_u32_le(
-        ADDR.SystemFlags,
-        DOMAIN
-    )
-
-    local status_flags = memory.read_u32_le(
-        ADDR.StatusFlags,
-        DOMAIN
-    )
-
-    local reason = check_filters(
-        system_flags,
-        SYSTEM_FILTERS
-    )
-
-    if reason then
-        return reason
-    end
-
-    reason = check_filters(
-        status_flags,
-        STATUS_FILTERS
-    )
-
-    if reason then
-        return reason
     end
 
     return nil
@@ -179,8 +139,73 @@ local function read_metadata()
         stage = memory.read_u16_le(ADDR.Stage, DOMAIN),
         room = memory.read_u16_le(ADDR.Room, DOMAIN),
         cut_no = memory.read_u16_le(ADDR.CutNo, DOMAIN),
-        main_rtn = memory.read_u8(ADDR.MainRtn, DOMAIN)
+        main_rtn = memory.read_u8(ADDR.MainRtn, DOMAIN),
+
+        system_flags = memory.read_u32_le(
+            ADDR.SystemFlags,
+            DOMAIN
+        ),
+
+        status_flags = memory.read_u32_le(
+            ADDR.StatusFlags,
+            DOMAIN
+        )
     }
+
+end
+
+--------------------------------------------------
+-- IDENTIFICACAO DO ESTADO DA TELA
+--------------------------------------------------
+
+local function get_screen_type(metadata)
+
+    local system_flags = metadata.system_flags
+    local status_flags = metadata.status_flags
+
+    -- Primeiro: verifica se e uma cinematica.
+    local reason = check_filters(
+        system_flags,
+        CINEMATIC_SYSTEM_FILTERS
+    )
+
+    if reason then
+        return "cinematic", reason
+    end
+
+    reason = check_filters(
+        status_flags,
+        CINEMATIC_STATUS_FILTERS
+    )
+
+    if reason then
+        return "cinematic", reason
+    end
+
+    -- Segundo: verifica se esta em transicao de porta.
+    local system_transition =
+        (system_flags & TRANSITION_SYSTEM_MASK) ~= 0
+
+    local status_transition =
+        (status_flags & TRANSITION_STATUS_MASK) ~= 0
+
+    if system_transition or status_transition then
+        return "transition", nil
+    end
+
+    -- Terceiro: identifica gameplay e menu.
+    -- Valores observados nos testes iniciais:
+    -- MainRtn 1 = estados de menu
+    -- MainRtn 2 = gameplay
+
+    if metadata.main_rtn == 1 then
+        return "menu", nil
+
+    elseif metadata.main_rtn == 2 then
+        return "gameplay", nil
+    end
+
+    return "other", nil
 
 end
 
@@ -188,18 +213,16 @@ end
 -- CAPTURA
 --------------------------------------------------
 
-local function capture(frame)
-
-    local metadata = read_metadata()
+local function capture(frame, metadata, screen_type)
 
     local filename = string.format(
-        "frame_%08d.png",
+        "run_%s_frame_%08d.png",
+        RUN_ID,
         frame
     )
 
     local image_file = IMAGE_PATH .. filename
 
-    -- Captura a imagem do frame atual.
     local success, err = pcall(
         client.screenshot,
         image_file
@@ -210,22 +233,47 @@ local function capture(frame)
         return
     end
 
-    -- Registra os metadados associados a imagem.
+    -- Stage, room e cut so considerados labels
+    -- validas quando a imagem representa gameplay.
+
+    local stage_valid = 0
+    local room_valid = 0
+    local cut_valid = 0
+
+    if screen_type == "gameplay" then
+        stage_valid = 1
+        room_valid = 1
+        cut_valid = 1
+    end
+
     csv:write(string.format(
-        "%d,%s,%d,%d,%d,%d\n",
+        "%d,%s,%s,%d,%d,%d,%d,%s,%d,%d,%d,%u,%u\n",
+
         frame,
         filename,
+        RUN_ID,
+
         metadata.stage,
         metadata.room,
         metadata.cut_no,
-        metadata.main_rtn
+        metadata.main_rtn,
+
+        screen_type,
+
+        stage_valid,
+        room_valid,
+        cut_valid,
+
+        metadata.system_flags,
+        metadata.status_flags
     ))
 
     csv:flush()
 
     print(string.format(
-        "Captura: %d | Stage: %d | Room: %d | Cut: %d | MainRtn: %d",
+        "Captura: %d | Tipo: %s | Stage: %d | Room: %d | Cut: %d | MainRtn: %d",
         frame,
+        screen_type,
         metadata.stage,
         metadata.room,
         metadata.cut_no,
@@ -235,41 +283,67 @@ local function capture(frame)
 end
 
 --------------------------------------------------
--- EXECUÇÃO
+-- EXECUCAO
 --------------------------------------------------
 
 print("--------------------------------------")
-print("RE2 - CAPTURA DE DATASET INICIADA")
-print("Intervalo: " .. CAPTURE_INTERVAL .. " frames")
+print("RE2 - DATASET MULTITAREFA")
+print("Run ID: " .. RUN_ID)
+print("Captura normal: " .. NORMAL_INTERVAL .. " frames")
+print("Captura transicao: " .. TRANSITION_INTERVAL .. " frames")
 print("Destino: " .. BASE_PATH)
-print("Filtro de cinematics: ATIVO")
 print("--------------------------------------")
 
-local last_block_reason = nil
+local last_screen_type = nil
+local last_cinematic_reason = nil
 
 while true do
 
     local frame = emu.framecount()
 
-    -- Verifica as flags em todos os frames.
-    local block_reason = get_block_reason()
+    local metadata = read_metadata()
 
-    -- Informa quando a captura e bloqueada ou retomada.
-    if block_reason ~= last_block_reason then
+    local screen_type, cinematic_reason =
+        get_screen_type(metadata)
 
-        if block_reason then
-            print("[CAPTURA SUSPENSA] " .. block_reason)
+    -- Informa mudancas no estado da tela.
+    if screen_type ~= last_screen_type then
 
-        elseif last_block_reason ~= nil then
-            print("[CAPTURA RETOMADA] Gameplay liberado")
-        end
+        print(
+            "[ESTADO] " ..
+            tostring(last_screen_type) ..
+            " -> " ..
+            screen_type
+        )
 
-        last_block_reason = block_reason
+        last_screen_type = screen_type
     end
 
-    -- Captura somente quando nao houver bloqueio.
-    if frame % CAPTURE_INTERVAL == 0 and not block_reason then
-        capture(frame)
+    -- Informa quando uma cinematica e ignorada.
+    if cinematic_reason ~= last_cinematic_reason then
+
+        if cinematic_reason then
+            print("[CAPTURA SUSPENSA] " .. cinematic_reason)
+        elseif last_cinematic_reason then
+            print("[CAPTURA RETOMADA]")
+        end
+
+        last_cinematic_reason = cinematic_reason
+    end
+
+    -- Cinematicas nao sao capturadas.
+    if screen_type ~= "cinematic" then
+
+        local interval = NORMAL_INTERVAL
+
+        if screen_type == "transition" then
+            interval = TRANSITION_INTERVAL
+        end
+
+        if frame % interval == 0 then
+            capture(frame, metadata, screen_type)
+        end
+
     end
 
     emu.frameadvance()
