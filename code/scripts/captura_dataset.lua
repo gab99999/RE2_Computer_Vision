@@ -14,7 +14,7 @@ local BASE_PATH = "C:\\Users\\mathe\\OneDrive\\Documentos\\GitHub\\RE2_Computer_
 local IMAGE_PATH = BASE_PATH .. "images\\"
 local CSV_PATH = BASE_PATH .. "metadata_multitask.csv"
 
-local NORMAL_INTERVAL = 45
+local NORMAL_INTERVAL = 15
 local TRANSITION_INTERVAL = 10
 
 -- Identificador desta execucao.

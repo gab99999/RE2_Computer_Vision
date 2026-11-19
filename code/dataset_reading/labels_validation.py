@@ -9,4 +9,9 @@ def validate_screen(type):
         case 'other':
             return 3
         case _:
-            raise ValueError('Tipo de tela não identificado')
+            raise ValueError('Screen type wasnt identified.')
+
+def validate_location_id(id, stage_valid, room_valid):
+    if id is None:
+        raise ValueError('ID cant be none.')
+    
