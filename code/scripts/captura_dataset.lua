@@ -48,10 +48,7 @@ local CINEMATIC_SYSTEM_FILTERS = {
         mask = 0x00000200,
         reason = "Video STR"
     },
-    {
-        mask = 0x00008000,
-        reason = "Video XA"
-    },
+
     {
         mask = 0x00002000,
         reason = "Modo demonstracao"
@@ -302,6 +299,15 @@ while true do
     local frame = emu.framecount()
 
     local metadata = read_metadata()
+
+    if frame % 60 == 0 then
+        print(string.format(
+            "[DEBUG] MainRtn: %d | SystemFlags: 0x%08X | StatusFlags: 0x%08X",
+            metadata.main_rtn,
+            metadata.system_flags,
+            metadata.status_flags
+        ))
+    end
 
     local screen_type, cinematic_reason =
         get_screen_type(metadata)
